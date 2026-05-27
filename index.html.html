@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>ミリオンゴッド神々の軌跡 期待値計算ツール 簡易版 v4</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f5f6fb;
+      --panel: #ffffff;
+      --ink: #142033;
+      --muted: #667085;
+      --line: #d9dee8;
+      --brand: #6246ea;
+      --brand2: #ece8ff;
+      --good: #137a3d;
+      --bad: #b42318;
+      --warn: #b54708;
+      --shadow: 0 10px 28px rgba(18,26,43,.08);
+      --radius: 18px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", "YuGothic", "Noto Sans JP", system-ui, sans-serif;
+      background: linear-gradient(180deg, #fbfbff 0%, var(--bg) 50%, #eef1f8 100%);
+      color: var(--ink);
+      line-height: 1.55;
+    }
+    header { max-width: 980px; margin: 0 auto; padding: 18px 16px 8px; }
+    h1 { margin: 0 0 6px; font-size: clamp(20px, 5vw, 32px); line-height: 1.18; letter-spacing: -.02em; }
+    .lead { margin: 0; color: var(--muted); font-size: 13px; }
+    main { max-width: 980px; margin: 0 auto; padding: 10px 12px 28px; display: grid; gap: 14px; }
+    @media (min-width: 860px) { main { grid-template-columns: 360px 1fr; align-items: start; } .sticky { position: sticky; top: 12px; } }
+    .card { background: var(--panel); border: 1px solid rgba(30,41,59,.08); border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px; }
+    .card h2 { margin: 0 0 12px; font-size: 17px; letter-spacing: -.01em; }
+    .field { margin-bottom: 12px; }
+    label { display: block; font-size: 12px; font-weight: 850; color: #344054; margin-bottom: 5px; }
+    input, select, button {
+      width: 100%; min-height: 46px; border: 1px solid var(--line); border-radius: 12px;
+      padding: 10px 12px; font-size: 16px; background: white; color: var(--ink); outline: none;
+    }
+    input:focus, select:focus { border-color: var(--brand); box-shadow: 0 0 0 4px var(--brand2); }
+    button { background: var(--brand); color: white; border: none; font-weight: 900; cursor: pointer; box-shadow: 0 8px 18px rgba(98,70,234,.22); }
+    button.secondary { background: #eef1f7; color: #344054; box-shadow: none; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 460px) { .grid2 { grid-template-columns: 1fr; } }
+    .hint { color: var(--muted); font-size: 11.5px; margin-top: 4px; }
+    .results { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    @media (min-width: 620px) { .results { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 420px) { .results { grid-template-columns: 1fr; } }
+    .kpi { border: 1px solid #edf0f5; border-radius: 16px; padding: 12px; background: #fff; min-height: 92px; }
+    .kpi .name { font-size: 12px; color: var(--muted); font-weight: 850; }
+    .kpi .value { font-size: 24px; font-weight: 950; margin-top: 6px; letter-spacing: -.03em; }
+    .kpi .sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
+    .wide { grid-column: 1 / -1; }
+    .good { color: var(--good); }
+    .bad { color: var(--bad); }
+    .warn { color: var(--warn); }
+    .miniTable { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+    .miniTable th, .miniTable td { padding: 9px 8px; border-bottom: 1px solid #edf0f5; text-align: right; vertical-align: top; }
+    .miniTable th:first-child, .miniTable td:first-child { text-align: left; }
+    .miniTable th { background: #f7f8fb; color: #475467; font-size: 12px; }
+    .scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .scenarioTable { min-width: 600px; }
+    .notice { border-radius: 14px; padding: 10px 12px; background: #fff7ed; border: 1px solid #fed7aa; color: #7c2d12; font-size: 13px; margin-top: 10px; }
+    .info { border-radius: 14px; padding: 10px 12px; background: #eef4ff; border: 1px solid #c7d7fe; color: #1e3a8a; font-size: 13px; margin-top: 10px; }
+    details { margin-top: 10px; }
+    summary { cursor: pointer; font-weight: 900; color: #344054; }
+    footer { max-width: 980px; margin: 0 auto; padding: 0 16px 30px; color: var(--muted); font-size: 12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>ミリオンゴッド神々の軌跡<br>期待値計算ツール 簡易版 v4</h1>
+    <p class="lead">入力は4つだけ。差枚0枚を基準に、現在差枚による上乗せ・下振れだけを補正します。</p>
+  </header>
+
+  <main>
+    <section class="card sticky">
+      <h2>入力</h2>
+      <div class="field">
+        <label for="startG">1. 打ちはじめ回転数</label>
+        <input id="startG" type="number" inputmode="numeric" min="0" max="1480" step="1" value="800" />
+        <div class="hint">GG間ゲーム数。1450G以上は最深部として扱います。</div>
+      </div>
+      <div class="field">
+        <label for="hasHit">2. 当日の当たり</label>
+        <select id="hasHit">
+          <option value="no">当たりなし・0回</option>
+          <option value="yes" selected>当たりあり・1回以上</option>
+        </select>
+        <div class="hint">当たりなしならリセット天井込み、当たりありなら通常天井扱い。</div>
+      </div>
+      <div class="field">
+        <label for="diffInput">3. 現在の推定差枚数</label>
+        <input id="diffInput" type="number" inputmode="numeric" step="50" value="1000" />
+        <div class="hint">データ機の当日差枚目安を入力。過去の＋2400切断は自動推定します。</div>
+      </div>
+      <div class="field">
+        <label for="exchangeType">4. 交換率</label>
+        <select id="exchangeType">
+          <option value="eq" selected>等価・20円/枚</option>
+          <option value="56">5.6枚交換・17.86円/枚</option>
+        </select>
+      </div>
+      <div class="grid2">
+        <button id="calcBtn" type="button">計算する</button>
+        <button id="resetBtn" type="button" class="secondary">初期値</button>
+      </div>
+      <div class="info">内部固定：残り回せる上限9000G、切断後は80%ループ相当、最大3回の追加切断まで計算します。v4は差枚0枚時のツラヌキ価値を基準控除し、現在差枚で近づいた分だけを足します。</div>
+    </section>
+
+    <section>
+      <div class="card">
+        <h2>計算結果</h2>
+        <div class="results">
+          <div class="kpi wide"><div class="name">標準期待値</div><div id="totalEV" class="value">-</div><div id="totalEVSub" class="sub">公開G数期待値＋差枚0枚基準の補正</div></div>
+          <div class="kpi"><div class="name">安全目安</div><div id="safeEV" class="value">-</div><div id="safeEVSub" class="sub">切断推定の保守側</div></div>
+          <div class="kpi"><div class="name">想定勝率</div><div id="winRate" class="value">-</div><div class="sub">今回打ち出し損益がプラス</div></div>
+          <div class="kpi"><div class="name">＋2400到達率</div><div id="cutRate" class="value">-</div><div class="sub">1回以上切断</div></div>
+          <div class="kpi"><div class="name">2回以上切断率</div><div id="multiCutRate" class="value">-</div><div class="sub">+2400→再+2400</div></div>
+          <div class="kpi"><div class="name">実戦判定</div><div id="decision" class="value">-</div><div id="decisionSub" class="sub">期待値と安全目安から判定</div></div>
+        </div>
+        <div id="warningBox"></div>
+      </div>
+
+      <div class="card" style="margin-top:14px;">
+        <h2>内訳</h2>
+        <table class="miniTable"><tbody id="detailRows"></tbody></table>
+      </div>
+
+      <details class="card" style="margin-top:14px;">
+        <summary>内部の切断回数推定を見る</summary>
+        <div class="scroll">
+          <table class="miniTable scenarioTable">
+            <thead><tr><th>過去切断候補</th><th>推定区間差枚</th><th>採用率</th><th>期待値</th><th>勝率</th><th>切断率</th></tr></thead>
+            <tbody id="scenarioRows"></tbody>
+          </table>
+        </div>
+        <div class="hint">入力は4つだけですが、当日差枚から過去に何回＋2400切りしているかを複数候補で内部計算しています。</div>
+      </details>
+
+      <div class="card" style="margin-top:14px;">
+        <h2>使い方</h2>
+        <div class="info">店で見る時は「打ちはじめ回転数」「当たりの有無」「現在差枚」「交換率」だけ入れてください。朝イチ差枚0枚では差枚補正を0円にし、公開リセット期待値をそのまま表示します。</div>
+        <div class="notice">現在差枚は本来「現在の有利区間差枚」が理想ですが、ハイエナでは確認しにくいため、この簡易版ではデータ機の当日差枚から自動推定します。吸い込み枚数による有利区間リセットは未搭載です。</div>
+      </div>
+    </section>
+  </main>
+  <footer>公開G数期待値表をベースにした近似ツールです。v4では朝イチ0G・差枚0枚の差枚補正は0円になります。閉店時間、現金投資、ホールのリセット傾向、データ機の差枚表示仕様により実際の期待値は変動します。</footer>
+
+<script>
+'use strict';
+
+const EV_TABLE = [
+  {g:0, normalEq:-1093, normal56:-2830, resetEq:246, reset56:-1492, investNormal:17308, investReset:15970, ceilNormal:0.0769, ceilReset:0.1483},
+  {g:50, normalEq:-962, normal56:-2699, resetEq:497, reset56:-1240, investNormal:17177, investReset:15718, ceilNormal:0.0839, ceilReset:0.1617},
+  {g:100, normalEq:-820, normal56:-2557, resetEq:772, reset56:-966, investNormal:17035, investReset:15443, ceilNormal:0.0915, ceilReset:0.1764},
+  {g:150, normalEq:-664, normal56:-2402, resetEq:1071, reset56:-666, investNormal:16880, investReset:15144, ceilNormal:0.0998, ceilReset:0.1923},
+  {g:200, normalEq:-495, normal56:-2232, resetEq:1398, reset56:-340, investNormal:16710, investReset:14818, ceilNormal:0.1088, ceilReset:0.2097},
+  {g:250, normalEq:-310, normal56:-2048, resetEq:1754, reset56:16, investNormal:16526, investReset:14462, ceilNormal:0.1186, ceilReset:0.2287},
+  {g:300, normalEq:-109, normal56:-1846, resetEq:2142, reset56:404, investNormal:16324, investReset:14073, ceilNormal:0.1294, ceilReset:0.2494},
+  {g:350, normalEq:110, normal56:-1627, resetEq:2565, reset56:828, investNormal:16105, investReset:13650, ceilNormal:0.1411, ceilReset:0.2720},
+  {g:400, normalEq:350, normal56:-1387, resetEq:3027, reset56:1289, investNormal:15865, investReset:13188, ceilNormal:0.1539, ceilReset:0.2966},
+  {g:450, normalEq:611, normal56:-1126, resetEq:3530, reset56:1793, investNormal:15604, investReset:12685, ceilNormal:0.1678, ceilReset:0.3235},
+  {g:500, normalEq:896, normal56:-842, resetEq:4079, reset56:2342, investNormal:15319, investReset:12136, ceilNormal:0.1830, ceilReset:0.3527},
+  {g:510, normalEq:956, normal56:-782, resetEq:2040, reset56:303, investNormal:15259, investReset:14175, ceilNormal:0.1862, ceilReset:0.2440},
+  {g:550, normalEq:1206, normal56:-531, resetEq:2369, reset56:631, investNormal:15009, investReset:13847, ceilNormal:0.1995, ceilReset:0.2615},
+  {g:600, normalEq:1545, normal56:-192, resetEq:2812, reset56:1075, investNormal:14670, investReset:13403, ceilNormal:0.2176, ceilReset:0.2852},
+  {g:650, normalEq:1914, normal56:177, resetEq:3296, reset56:1559, investNormal:14301, investReset:12919, ceilNormal:0.2373, ceilReset:0.3110},
+  {g:700, normalEq:2317, normal56:580, resetEq:3824, reset56:2087, investNormal:13898, investReset:12391, ceilNormal:0.2588, ceilReset:0.3392},
+  {g:750, normalEq:2756, normal56:1019, resetEq:4400, reset56:2663, investNormal:13459, investReset:11815, ceilNormal:0.2822, ceilReset:0.3699},
+  {g:800, normalEq:3235, normal56:1498, resetEq:5028, reset56:3290, investNormal:12980, investReset:11188, ceilNormal:0.3077, ceilReset:0.4033},
+  {g:850, normalEq:3758, normal56:2020, resetEq:5712, reset56:3975, investNormal:12458, investReset:10503, ceilNormal:0.3356, ceilReset:0.4398},
+  {g:900, normalEq:4327, normal56:2590, resetEq:6459, reset56:4721, investNormal:11888, investReset:9756, ceilNormal:0.3660, ceilReset:0.4797},
+  {g:950, normalEq:4948, normal56:3211, resetEq:7273, reset56:5536, investNormal:11267, investReset:8942, ceilNormal:0.3991, ceilReset:0.5231},
+  {g:1000, normalEq:5626, normal56:3888, resetEq:5626, reset56:3888, investNormal:10590, investReset:10590, ceilNormal:0.4352, ceilReset:0.4352},
+  {g:1050, normalEq:6364, normal56:4627, resetEq:6364, reset56:4627, investNormal:9851, investReset:9851, ceilNormal:0.4746, ceilReset:0.4746},
+  {g:1100, normalEq:7170, normal56:5433, resetEq:7170, reset56:5433, investNormal:9045, investReset:9045, ceilNormal:0.5176, ceilReset:0.5176},
+  {g:1150, normalEq:8048, normal56:6311, resetEq:8048, reset56:6311, investNormal:8167, investReset:8167, ceilNormal:0.5644, ceilReset:0.5644},
+  {g:1200, normalEq:9006, normal56:7269, resetEq:9006, reset56:7269, investNormal:7209, investReset:7209, ceilNormal:0.6155, ceilReset:0.6155},
+  {g:1250, normalEq:10051, normal56:8314, resetEq:10051, reset56:8314, investNormal:6164, investReset:6164, ceilNormal:0.6713, ceilReset:0.6713},
+  {g:1300, normalEq:11190, normal56:9453, resetEq:11190, reset56:9453, investNormal:5025, investReset:5025, ceilNormal:0.7320, ceilReset:0.7320},
+  {g:1350, normalEq:12433, normal56:10695, resetEq:12433, reset56:10695, investNormal:3782, investReset:3782, ceilNormal:0.7983, ceilReset:0.7983},
+  {g:1400, normalEq:13788, normal56:12050, resetEq:13788, reset56:12050, investNormal:2427, investReset:2427, ceilNormal:0.8705, ceilReset:0.8705},
+  {g:1450, normalEq:15265, normal56:13528, resetEq:15265, reset56:13528, investNormal:950, investReset:950, ceilNormal:0.9493, ceilReset:0.9493}
+];
+
+const AT_DIST = [
+  {payout:350, prob:0.55}, {payout:700, prob:0.18}, {payout:1050, prob:0.09},
+  {payout:1400, prob:0.055}, {payout:1750, prob:0.035}, {payout:2100, prob:0.025},
+  {payout:2400, prob:0.025}, {payout:2800, prob:0.018}, {payout:3500, prob:0.012},
+  {payout:4500, prob:0.006}, {payout:6000, prob:0.004}
+];
+
+const GAME_PER_50 = 30.8;
+const INVEST_YEN_PER_MEDAL = 20;
+const AT_PURE_INCREASE = 7.0;
+const CUT_LINE = 2400;
+const RESET_CEILING_WEIGHTS = [{g:510,w:0.152},{g:1000,w:0.203},{g:1480,w:0.645}];
+
+const FIXED = {
+  remainingG: 9000,
+  simN: 12000,
+  setPayout: 350,
+  loopRate: 0.80,
+  unreflectedCoef: 1.00,
+  maxFutureCuts: 3,
+  maxExtraPriorCuts: 3,
+  useLoopDistribution: true
+};
+
+const $ = id => document.getElementById(id);
+function yen(n) { const s = Math.round(n).toLocaleString('ja-JP'); return (n >= 0 ? '+' : '') + s + '円'; }
+function medals(n) { const s = Math.round(n).toLocaleString('ja-JP'); return (n >= 0 ? '+' : '') + s + '枚'; }
+function pct(n, digits=1) { return (n * 100).toFixed(digits) + '%'; }
+function clsFor(n) { return n >= 0 ? 'good' : 'bad'; }
+function clamp(x, lo, hi) { return Math.min(hi, Math.max(lo, x)); }
+function hashString(str) { let h = 2166136261 >>> 0; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function mulberry32(a) { return function() { let t = a += 0x6D2B79F5; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+function interp(g, field) {
+  const x = clamp(Number(g) || 0, 0, 1450);
+  if (x <= EV_TABLE[0].g) return EV_TABLE[0][field];
+  const last = EV_TABLE[EV_TABLE.length - 1];
+  if (x >= last.g) return last[field];
+  for (let i = 0; i < EV_TABLE.length - 1; i++) {
+    const a = EV_TABLE[i], b = EV_TABLE[i+1];
+    if (x >= a.g && x <= b.g) {
+      const t = (x - a.g) / (b.g - a.g);
+      return a[field] + (b[field] - a[field]) * t;
+    }
+  }
+  return last[field];
+}
+
+function sampleAT(rng) { let u = rng(), acc = 0; for (const row of AT_DIST) { acc += row.prob; if (u <= acc) return row.payout; } return AT_DIST[AT_DIST.length-1].payout; }
+function tailProb(threshold) { if (threshold <= 0) return 1; let p = 0; for (const row of AT_DIST) if (row.payout >= threshold) p += row.prob; return p; }
+
+function getState(hasHit) { return hasHit ? 'normal' : 'reset'; }
+function getExchangeYen() { return $('exchangeType').value === 'eq' ? 20 : 1000 / 56; }
+function getBaseEV(startG, state, exchangeYen) {
+  const eqField = state === 'reset' ? 'resetEq' : 'normalEq';
+  const field56 = state === 'reset' ? 'reset56' : 'normal56';
+  const investField = state === 'reset' ? 'investReset' : 'investNormal';
+  if ($('exchangeType').value === 'eq') return interp(startG, eqField);
+  if ($('exchangeType').value === '56') return interp(startG, field56);
+  const investYen = interp(startG, investField);
+  const avgPayoutMedals = (interp(startG, eqField) + investYen) / 20;
+  return avgPayoutMedals * exchangeYen - investYen;
+}
+
+function ceilingOptions(state, startG) {
+  const s = Number(startG) || 0;
+  if (state === 'normal') return [{investMedals: Math.max(0, 1480 - s) * 50 / GAME_PER_50, w: 1}];
+  const remain = RESET_CEILING_WEIGHTS.filter(x => x.g > s);
+  const list = remain.length ? remain : [{g:1480, w:1}];
+  const total = list.reduce((a,b)=>a+b.w,0);
+  return list.map(x => ({investMedals: Math.max(0, x.g - s) * 50 / GAME_PER_50, w: x.w / total}));
+}
+function weightedMeanCeilInvest(options) { return options.reduce((a,b)=>a + b.investMedals * b.w, 0); }
+function pickCeilInvest(options, rng) { let u = rng(), acc = 0; for (const o of options) { acc += o.w; if (u <= acc) return o.investMedals; } return options[options.length-1].investMedals; }
+function sampleInvestmentMedals(rng, startG, state, avgInvestMedals, ceilRate) {
+  const options = ceilingOptions(state, startG);
+  const expectedCeil = Math.max(1, weightedMeanCeilInvest(options));
+  const pCeil = clamp(ceilRate, 0, 0.98);
+  if (rng() < pCeil) return pickCeilInvest(options, rng);
+  const nonCeilMeanRaw = (avgInvestMedals - pCeil * expectedCeil) / Math.max(0.001, 1 - pCeil);
+  const maxNon = Math.max(30, expectedCeil * 0.98);
+  const mean = clamp(nonCeilMeanRaw, 5, maxNon * 0.95);
+  const shape = clamp(maxNon / mean - 1, 0.05, 20);
+  return maxNon * Math.pow(rng(), shape);
+}
+
+function sampleCutBenefit(rng) {
+  const expected = FIXED.setPayout / Math.max(0.01, 1 - FIXED.loopRate);
+  if (!FIXED.useLoopDistribution) return expected * FIXED.unreflectedCoef;
+  let sets = 1;
+  while (sets < 60 && rng() < FIXED.loopRate) sets++;
+  return sets * FIXED.setPayout * FIXED.unreflectedCoef;
+}
+function resolveWithCuts(basePayout, sectionDiffAtAT, rng) {
+  let amount = Math.max(0, basePayout);
+  let diff = sectionDiffAtAT;
+  let total = 0;
+  let cuts = 0;
+  let guard = 0;
+  if (diff >= CUT_LINE) diff = CUT_LINE - 1;
+  while (amount > 0.0001 && guard++ < 500) {
+    if (cuts >= FIXED.maxFutureCuts) { total += amount; diff += amount; break; }
+    const need = CUT_LINE - diff;
+    if (need <= 0) { cuts++; diff = 0; amount += sampleCutBenefit(rng); continue; }
+    if (amount >= need) { total += need; amount -= need; cuts++; diff = 0; amount += sampleCutBenefit(rng); }
+    else { total += amount; diff += amount; amount = 0; }
+  }
+  return {payout: total, cuts, finalDiff: diff};
+}
+function capProfit(investMedals, payoutMedals, exchangeYen) {
+  const hitGames = investMedals * GAME_PER_50 / 50;
+  const limit = FIXED.remainingG;
+  if (hitGames >= limit) {
+    const spentMedals = limit * 50 / GAME_PER_50;
+    return {profit: -spentMedals * INVEST_YEN_PER_MEDAL, capped: true};
+  }
+  const atRoomGames = limit - hitGames;
+  const maxPayout = atRoomGames * AT_PURE_INCREASE;
+  const actualPayout = Math.min(payoutMedals, maxPayout);
+  return { profit: actualPayout * exchangeYen - investMedals * INVEST_YEN_PER_MEDAL, capped: actualPayout < payoutMedals - 0.001 };
+}
+
+function runSimulation(inputs, evShiftYen = 0) {
+  const seedText = JSON.stringify({g:inputs.startG,state:inputs.state,diff:Math.round(inputs.effectiveDiff),ex:inputs.exchangeYen.toFixed(3),n:FIXED.simN});
+  const rng = mulberry32(hashString(seedText));
+  let sumNoFull = 0, sumWithFull = 0, sumNoCap = 0, sumWithCap = 0;
+  let cut1 = 0, cut2 = 0, cutsTotal = 0, cappedCount = 0;
+  const avgInvestMedals = inputs.avgInvestYen / 20;
+  for (let i = 0; i < FIXED.simN; i++) {
+    const invest = sampleInvestmentMedals(rng, inputs.startG, inputs.state, avgInvestMedals, inputs.ceilRate);
+    const at = sampleAT(rng);
+    const sectionAtAT = inputs.effectiveDiff - invest;
+    const withCuts = resolveWithCuts(at, sectionAtAT, rng);
+    const noFull = at * inputs.exchangeYen - invest * INVEST_YEN_PER_MEDAL;
+    const withFull = withCuts.payout * inputs.exchangeYen - invest * INVEST_YEN_PER_MEDAL;
+    const noCapped = capProfit(invest, at, inputs.exchangeYen);
+    const withCapped = capProfit(invest, withCuts.payout, inputs.exchangeYen);
+    sumNoFull += noFull; sumWithFull += withFull; sumNoCap += noCapped.profit; sumWithCap += withCapped.profit;
+    if (withCapped.capped || noCapped.capped) cappedCount++;
+    if (withCuts.cuts >= 1) cut1++;
+    if (withCuts.cuts >= 2) cut2++;
+    cutsTotal += withCuts.cuts;
+  }
+  const meanNoFull = sumNoFull / FIXED.simN;
+  const meanWithFull = sumWithFull / FIXED.simN;
+  const meanNoCapped = sumNoCap / FIXED.simN;
+  const meanWithCapped = sumWithCap / FIXED.simN;
+  const calibrationShift = inputs.baseEV - meanNoFull;
+  const finalEVNoLimit = meanWithFull + calibrationShift + evShiftYen;
+  const finalEV = meanWithCapped + calibrationShift + evShiftYen;
+
+  const rng2 = mulberry32(hashString(seedText + ':win'));
+  let wins = 0;
+  for (let i = 0; i < FIXED.simN; i++) {
+    const invest = sampleInvestmentMedals(rng2, inputs.startG, inputs.state, avgInvestMedals, inputs.ceilRate);
+    const at = sampleAT(rng2);
+    const sectionAtAT = inputs.effectiveDiff - invest;
+    const withCuts = resolveWithCuts(at, sectionAtAT, rng2);
+    const capped = capProfit(invest, withCuts.payout, inputs.exchangeYen);
+    const calibrated = capped.profit + calibrationShift + evShiftYen;
+    if (calibrated > 0) wins++;
+  }
+  return { meanNoFull, meanWithFull, meanNoCapped, meanWithCapped, calibrationShift, finalEVNoLimit, finalEV, winRate: wins / FIXED.simN, cutRate: cut1 / FIXED.simN, multiCutRate: cut2 / FIXED.simN, avgCuts: cutsTotal / FIXED.simN, cappedRate: cappedCount / FIXED.simN };
+}
+
+function rawCandidateWeight(rawDiff, k, minCuts, hasHit) {
+  const eff = rawDiff - k * CUT_LINE;
+  let w = Math.pow(0.35, Math.max(0, k - minCuts));
+  if (eff < 0) w *= Math.exp(eff / 2600);
+  if (!hasHit && k > 0) w *= 0.00001;
+  if (eff < -8000) w *= Math.exp((eff + 8000) / 1800);
+  return Math.max(0.000001, w);
+}
+function buildPriorScenarios(base) {
+  const rawDiff = base.rawDiff;
+  if (!base.hasHit) return [{priorCuts:0, effectiveDiff:rawDiff, weight:1, label:'0回'}];
+  const minCuts = Math.max(0, Math.floor(Math.max(0, rawDiff) / CUT_LINE));
+  const maxK = Math.max(minCuts, minCuts + FIXED.maxExtraPriorCuts);
+  let list = [];
+  for (let k = minCuts; k <= maxK; k++) {
+    const eff = rawDiff - k * CUT_LINE;
+    const rawW = rawCandidateWeight(rawDiff, k, minCuts, base.hasHit);
+    list.push({priorCuts:k, effectiveDiff:eff, rawWeight:rawW, label:k + '回候補'});
+  }
+  const sum = list.reduce((a,b)=>a+b.rawWeight, 0) || 1;
+  return list.map(x => ({...x, weight:x.rawWeight/sum}));
+}
+function aggregateScenarioResults(base, scenarios) {
+  // v4 correction:
+  // The public G-number EV is treated as the neutral baseline.
+  // Therefore we do not add the absolute +2400 cut value at diff 0.
+  // We only add/subtract the difference caused by the current estimated diff.
+  const baselineSim = runSimulation({...base, effectiveDiff: 0}, 0);
+  const baselineExtra = baselineSim.finalEV - base.baseEV;
+  for (const sc of scenarios) {
+    const sim = runSimulation({...base, effectiveDiff: sc.effectiveDiff}, -baselineExtra);
+    sc.sim = sim;
+    sc.totalEV = sim.finalEV;
+    sc.extraEV = sim.finalEV - base.baseEV;
+  }
+  const totalWeight = scenarios.reduce((a,b)=>a+b.weight,0) || 1;
+  scenarios.forEach(s => { s.weight = s.weight / totalWeight; });
+  const agg = { finalEV:0, finalEVNoLimit:0, extraEV:0, winRate:0, cutRate:0, multiCutRate:0, avgCuts:0, cappedRate:0, effectiveDiff:0, baselineExtra:baselineExtra };
+  for (const sc of scenarios) {
+    const w = sc.weight;
+    agg.finalEV += w * sc.sim.finalEV;
+    agg.finalEVNoLimit += w * sc.sim.finalEVNoLimit;
+    agg.winRate += w * sc.sim.winRate;
+    agg.cutRate += w * sc.sim.cutRate;
+    agg.multiCutRate += w * sc.sim.multiCutRate;
+    agg.avgCuts += w * sc.sim.avgCuts;
+    agg.cappedRate += w * sc.sim.cappedRate;
+    agg.effectiveDiff += w * sc.effectiveDiff;
+  }
+  agg.extraEV = agg.finalEV - base.baseEV;
+  agg.safeEV = Math.min(...scenarios.map(s => s.totalEV));
+  agg.bestEV = Math.max(...scenarios.map(s => s.totalEV));
+  return agg;
+}
+
+function collectBaseInputs() {
+  const startG = clamp(Number($('startG').value) || 0, 0, 1480);
+  const hasHit = $('hasHit').value === 'yes';
+  const state = getState(hasHit);
+  const exchangeYen = getExchangeYen();
+  const rawDiff = Number($('diffInput').value) || 0;
+  const baseEV = getBaseEV(startG, state, exchangeYen);
+  const avgInvestYen = interp(startG, state === 'reset' ? 'investReset' : 'investNormal');
+  const ceilRate = interp(startG, state === 'reset' ? 'ceilReset' : 'ceilNormal');
+  return { startG, hasHit, state, exchangeYen, rawDiff, baseEV, avgInvestYen, ceilRate };
+}
+
+function renderScenarioRows(scenarios) {
+  $('scenarioRows').innerHTML = scenarios.map(sc => {
+    return '<tr>' +
+      '<th>' + sc.priorCuts + '回</th>' +
+      '<td>' + medals(sc.effectiveDiff) + '</td>' +
+      '<td>' + pct(sc.weight, 1) + '</td>' +
+      '<td class="' + clsFor(sc.totalEV) + '">' + yen(sc.totalEV) + '</td>' +
+      '<td>' + pct(sc.sim.winRate) + '</td>' +
+      '<td>' + pct(sc.sim.cutRate) + '</td>' +
+      '</tr>';
+  }).join('');
+}
+function renderDetails(base, agg, scenarios) {
+  const avgInvestMedals = base.avgInvestYen / 20;
+  const atStartDiff = agg.effectiveDiff - avgInvestMedals;
+  const needed = CUT_LINE - atStartDiff;
+  const benefitMean = FIXED.setPayout / Math.max(0.01, 1 - FIXED.loopRate) * FIXED.unreflectedCoef;
+  const rows = [
+    ['採用テーブル', base.state === 'reset' ? 'リセット天井込み' : '通常天井'],
+    ['交換価値', base.exchangeYen.toFixed(2) + '円/枚'],
+    ['通常G数期待値', yen(base.baseEV)],
+    ['差枚0枚基準の補正', yen(agg.extraEV)],
+    ['基準控除したツラヌキ価値', yen(agg.baselineExtra)],
+    ['入力した現在差枚', medals(base.rawDiff)],
+    ['自動推定した区間差枚', medals(agg.effectiveDiff)],
+    ['平均投資', yen(base.avgInvestYen) + ' / ' + medals(avgInvestMedals)],
+    ['AT開始時の区間差枚推定', medals(atStartDiff)],
+    ['＋2400到達に必要なAT純増', needed <= 0 ? 'すでに到達圏' : medals(needed)],
+    ['仮AT分布の到達率目安', pct(tailProb(needed))],
+    ['補正方式', '差枚0枚を基準に差分だけ加算'],
+    ['切断後恩恵の平均', medals(benefitMean)],
+    ['平均切断回数', agg.avgCuts.toFixed(2) + '回'],
+    ['取り切れ欠損試行', pct(agg.cappedRate)],
+    ['内部シナリオ数', scenarios.length + '件']
+  ];
+  $('detailRows').innerHTML = rows.map(r => '<tr><th>' + r[0] + '</th><td>' + r[1] + '</td></tr>').join('');
+}
+function renderWarnings(base, agg, scenarios) {
+  const list = [];
+  if (base.hasHit && scenarios.length > 1) list.push('過去の＋2400切断回数は未確認のため自動推定です。迷う台は「安全目安」を重視してください。');
+  if (!base.hasHit && base.rawDiff >= CUT_LINE) list.push('当たりなしで現在差枚が+2400枚以上です。データ表示や当たり回数の入力を確認してください。');
+  if (!base.hasHit && base.startG === 0 && base.rawDiff === 0) list.push('朝イチ0G・0当たり・差枚0枚は「リセット確定」前提で公開リセット期待値を使います。リセット不明店では過大評価になり得ます。');
+  if (agg.cappedRate > 0.05) list.push('9000G上限による取り切れ欠損が目立ちます。閉店前は実際の残り時間でさらに厳しく見てください。');
+  $('warningBox').innerHTML = list.length ? '<div class="notice">' + list.map(x => '・' + x).join('<br>') + '</div>' : '';
+}
+function renderDecision(agg) {
+  let text = '見送り寄り', cls = 'bad', sub = '標準期待値が弱いです';
+  if (agg.safeEV >= 1000) { text = '強め'; cls = 'good'; sub = '安全目安でも+1000円以上'; }
+  else if (agg.safeEV >= 0 && agg.finalEV >= 1000) { text = '打てる寄り'; cls = 'good'; sub = '安全目安プラス、標準+1000円以上'; }
+  else if (agg.finalEV >= 1000) { text = '慎重'; cls = 'warn'; sub = '標準は強いが安全目安は弱い'; }
+  else if (agg.finalEV >= 0) { text = '微妙'; cls = 'warn'; sub = '標準はプラスだが薄い'; }
+  $('decision').textContent = text;
+  $('decision').className = 'value ' + cls;
+  $('decisionSub').textContent = sub;
+}
+function calculate() {
+  const base = collectBaseInputs();
+  const scenarios = buildPriorScenarios(base);
+  const agg = aggregateScenarioResults(base, scenarios);
+  $('totalEV').textContent = yen(agg.finalEV); $('totalEV').className = 'value ' + clsFor(agg.finalEV);
+  $('totalEVSub').textContent = '安全目安 ' + yen(agg.safeEV) + ' / 上振れ側 ' + yen(agg.bestEV);
+  $('safeEV').textContent = yen(agg.safeEV); $('safeEV').className = 'value ' + clsFor(agg.safeEV);
+  $('safeEVSub').textContent = scenarios.length > 1 ? '切断済み想定を含む最小値' : '単一シナリオ';
+  $('winRate').textContent = pct(agg.winRate); $('winRate').className = 'value ' + (agg.winRate >= 0.5 ? 'good' : 'warn');
+  $('cutRate').textContent = pct(agg.cutRate); $('cutRate').className = 'value ' + (agg.cutRate >= 0.15 ? 'good' : '');
+  $('multiCutRate').textContent = pct(agg.multiCutRate); $('multiCutRate').className = 'value ' + (agg.multiCutRate >= 0.03 ? 'good' : '');
+  renderDecision(agg);
+  renderDetails(base, agg, scenarios);
+  renderScenarioRows(scenarios);
+  renderWarnings(base, agg, scenarios);
+  saveInputs();
+}
+
+const inputIds = ['startG','hasHit','diffInput','exchangeType'];
+function saveInputs() {
+  const obj = {};
+  for (const id of inputIds) obj[id] = $(id).value;
+  localStorage.setItem('millionGodSimpleEvToolV4', JSON.stringify(obj));
+}
+function loadInputs() {
+  try {
+    const txt = localStorage.getItem('millionGodSimpleEvToolV4');
+    if (!txt) return;
+    const obj = JSON.parse(txt);
+    for (const id of inputIds) if (obj[id] !== undefined && $(id)) $(id).value = obj[id];
+  } catch(e) {}
+}
+function resetInputs() {
+  localStorage.removeItem('millionGodSimpleEvToolV4');
+  $('startG').value = 800;
+  $('hasHit').value = 'yes';
+  $('diffInput').value = 1000;
+  $('exchangeType').value = 'eq';
+  calculate();
+}
+for (const id of inputIds) { $(id).addEventListener('input', calculate); $(id).addEventListener('change', calculate); }
+$('calcBtn').addEventListener('click', calculate);
+$('resetBtn').addEventListener('click', resetInputs);
+loadInputs();
+calculate();
+</script>
+</body>
+</html>
